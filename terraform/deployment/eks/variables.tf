@@ -109,7 +109,7 @@ variable "worker_dlq_arn" {
   type        = string
 }
 
-variable "postgres_secret_arn" {
-  description = "The ARN of the PostgreSQL secret in AWS Secrets Manager"
+variable "kubernetes_secret_arn" {
+  description = "The ARN of the Kubernetes secret in AWS Secrets Manager"
   type        = string
 }

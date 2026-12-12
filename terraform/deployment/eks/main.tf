@@ -262,7 +262,7 @@ resource "aws_iam_policy" "eso_pod_identity_policy" {
           "secretsmanager:DescribeSecret"
         ]
         Resource = [
-          var.postgres_secret_arn
+          var.kubernetes_secret_arn,
         ]
       },
     ]
