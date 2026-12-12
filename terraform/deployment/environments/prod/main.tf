@@ -20,7 +20,7 @@ module "eks" {
   private_subnet_ids  = module.vpc.private_subnet_ids
   worker_queue_arn    = module.sqs.worker_queue_arn
   worker_dlq_arn      = module.sqs.worker_dlq_arn
-  postgres_secret_arn = module.secrets_manager.postgres_secret_arn
+  kubernetes_secret_arn = module.secrets_manager.kubernetes_secret_arn
 
   # EKS Variables
 
@@ -39,6 +39,9 @@ module "eks" {
   eso_pod_identity_role_name       = var.eso_pod_identity_role_name
   eso_pod_identity_policy_name     = var.eso_pod_identity_policy_name
   ebs_csi_pod_identity_role_name   = var.ebs_csi_pod_identity_role_name
+  s3_postgresql_snapshot_bucket_name = var.s3_postgresql_snapshot_bucket_name
+  s3_postgresql_pod_identity_role_name = var.s3_postgresql_pod_identity_role_name
+  s3_postgresql_pod_identity_policy_name = var.s3_postgresql_pod_identity_policy_name
 }
 
 module "sqs" {
@@ -56,8 +59,15 @@ module "sqs" {
 module "secrets_manager" {
   source = "../../secrets_manager"
 
+  # Module Variables
+
+  worker_queue_url = module.sqs.worker_queue_url
+
   # Secrets Manager Variables
 
-  environment          = var.environment
-  postgres_secret_name = var.postgres_secret_name
+  environment                        = var.environment
+  postgres_user                      = var.postgres_user
+  postgres_db                        = var.postgres_db
+  s3_postgresql_snapshot_bucket_name = var.s3_postgresql_snapshot_bucket_name
+  recovery_window_in_days             = var.recovery_window_in_days
 }

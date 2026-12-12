@@ -64,14 +64,14 @@ variable "node_group_min_size" {
   type        = number
 }
 
-variable "eks_public_access_cidrs" {
-  description = "List of CIDR blocks that can access the Amazon EKS public API server endpoint"
-  type        = list(string)
-}
-
 variable "admin_user_arn" {
   description = "The ARN to grant the admin user CLI access to the EKS cluster"
   type        = string
+}
+
+variable "eks_public_access_cidrs" {
+  description = "List of CIDR blocks that can access the Amazon EKS public API server endpoint"
+  type        = list(string)
 }
 
 variable "sqs_pod_identity_role_name" {
@@ -104,6 +104,21 @@ variable "ebs_csi_pod_identity_role_name" {
   type        = string
 }
 
+variable "s3_postgresql_snapshot_bucket_name" {
+  description = "The name of the S3 bucket for PostgreSQL snapshots"
+  type        = string
+}
+
+variable "s3_postgresql_pod_identity_role_name" {
+  description = "The name of the IAM role for the S3 PostgreSQL pod identity association"
+  type        = string
+}
+
+variable "s3_postgresql_pod_identity_policy_name" {
+  description = "The name of the IAM policy for the S3 PostgreSQL pod identity association"
+  type        = string
+}
+
 # SQS Variables
 
 variable "worker_queue_name" {
@@ -128,7 +143,17 @@ variable "max_receive_count" {
 
 # Secrets Manager Variables
 
-variable "postgres_secret_name" {
-  description = "The name of the PostgreSQL secret"
+variable "postgres_user" {
+  description = "The name of the PostgreSQL user"
   type        = string
+}
+
+variable "postgres_db" {
+  description = "The name of the PostgreSQL database"
+  type        = string
+}
+
+variable "recovery_window_in_days" {
+  description = "The number of days before the secret is deleted"
+  type        = number
 }
