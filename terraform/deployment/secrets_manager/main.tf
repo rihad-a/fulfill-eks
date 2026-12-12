@@ -1,17 +1,33 @@
-# Creating the PostgreSQL password secret in AWS Secrets Manager
-
-resource "aws_secretsmanager_secret" "postgres_secret" {
-  name = "${var.environment}-${var.postgres_secret_name}"
-  recovery_window_in_days = 7
-}
-
-resource "aws_secretsmanager_secret_version" "postgres_secret_version" {
-  secret_id     = aws_secretsmanager_secret.postgres_secret.id
-  secret_string = random_password.postgres_password.result
-}
+# Creating the Secrets in AWS Secrets Manager
 
 resource "random_password" "postgres_password" {
-  length           = 16
+  length           = 20
   special          = true
-  override_special = "!#$%&*()-_=+[]{}<>?"
+  override_special = "-_."
+}
+
+resource "random_password" "jwt_secret" {
+  length  = 32
+  special = false
+}
+
+resource "aws_secretsmanager_secret" "kubernetes_secrets" {
+  name                    = "${var.environment}-kubernetes-secrets"
+  recovery_window_in_days = var.recovery_window_in_days
+}
+
+data "aws_region" "current" {}
+
+resource "aws_secretsmanager_secret_version" "kubernetes_secret_version" {
+  secret_id = aws_secretsmanager_secret.kubernetes_secrets.id
+  secret_string = jsonencode({
+    "postgres-user"            = var.postgres_user
+    "postgres-db"              = var.postgres_db
+    "postgres-password"        = random_password.postgres_password.result
+    "postgres-snapshot-bucket" = "${var.environment}-${var.s3_postgresql_snapshot_bucket_name}"
+    "database-url"             = "postgres://${var.postgres_user}:${random_password.postgres_password.result}@postgres.postgres.svc.cluster.local:5432/${var.postgres_db}?sslmode=disable"
+    "sqs-queue-url"            = var.worker_queue_url
+    "aws-region"               = data.aws_region.current.region
+    "jwt-secret"               = random_password.jwt_secret.result
+  })
 }
