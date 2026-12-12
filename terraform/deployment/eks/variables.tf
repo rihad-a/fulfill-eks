@@ -77,6 +77,21 @@ variable "ebs_csi_pod_identity_role_name" {
   type        = string
 }
 
+variable "s3_postgresql_snapshot_bucket_name" {
+  description = "The name of the S3 bucket for PostgreSQL snapshots"
+  type        = string
+}
+
+variable "s3_postgresql_pod_identity_role_name" {
+  description = "The name of the IAM role for the S3 PostgreSQL pod identity association"
+  type        = string
+}
+
+variable "s3_postgresql_pod_identity_policy_name" {
+  description = "The name of the IAM policy for the S3 PostgreSQL pod identity association"
+  type        = string
+}
+
 # Module Variables
 
 variable "private_subnet_ids" {
