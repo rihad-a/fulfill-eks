@@ -19,6 +19,22 @@ spec:
       containers:
         - name: worker
           image: worker
+          ports:
+            - name: health
+              containerPort: 8090
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8090
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8090
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            failureThreshold: 3
           resources:
             requests:
               cpu: "100m"
