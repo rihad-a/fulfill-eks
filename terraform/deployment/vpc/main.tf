@@ -32,7 +32,7 @@ resource "aws_subnet" "private" {
   tags = {
     Name                              = "${var.environment}-fulfill-eks-private-subnet-${each.key}"
     "kubernetes.io/role/internal-elb" = 1,
-    "karpenter.sh/discovery"          = "fulfill-eks"
+    "karpenter.sh/discovery"          = "${var.environment}-fulfill-eks-cluster"
   }
 }
 
@@ -108,7 +108,7 @@ data "aws_region" "current" {}
 
 resource "aws_vpc_endpoint" "s3" {
   vpc_id            = aws_vpc.main.id
-  service_name      = "com.amazonaws.${data.aws_region.current.name}.s3"
+  service_name      = "com.amazonaws.${data.aws_region.current.region}.s3"
   vpc_endpoint_type = "Gateway"
 
   route_table_ids = [aws_route_table.public.id, aws_route_table.private.id]
@@ -118,7 +118,7 @@ resource "aws_vpc_endpoint" "interfaces" {
   for_each = var.interface_endpoints
 
   vpc_id              = aws_vpc.main.id
-  service_name        = "com.amazonaws.${data.aws_region.current.name}.${each.value}"
+  service_name        = "com.amazonaws.${data.aws_region.current.region}.${each.value}"
   vpc_endpoint_type   = "Interface"
   subnet_ids          = values(aws_subnet.private)[*].id
   private_dns_enabled = true
