@@ -1,0 +1,95 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base/storage
+  - ../../base/secrets
+  - ../../base/postgres
+  - ../../base/redis
+  - ../../base/apps
+patches:
+  - patch: |-
+      - op: replace
+        path: /spec/dataFrom/0/extract/key
+        value: prod-kubernetes-secrets
+    target:
+      group: external-secrets.io
+      kind: ExternalSecret
+      name: postgres-external-secret
+      namespace: postgres
+      version: v1
+  - patch: |-
+      - op: replace
+        path: /spec/dataFrom/0/extract/key
+        value: prod-kubernetes-secrets
+    target:
+      group: external-secrets.io
+      kind: ExternalSecret
+      name: apps-external-secret
+      namespace: apps
+      version: v1
+  - patch: |-
+      - op: replace
+        path: /metadata/name
+        value: prod-ebs-sc
+    target:
+      group: storage.k8s.io
+      kind: StorageClass
+      name: ebs-sc
+      version: v1
+  - patch: |-
+      - op: replace
+        path: /metadata/name
+        value: prod-ebs-vsc
+    target:
+      group: snapshot.storage.k8s.io
+      kind: VolumeSnapshotClass
+      name: ebs-vsc
+      version: v1
+  - patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: prod-ebs-sc
+    target:
+      group: apps
+      kind: StatefulSet
+      name: postgres
+      namespace: postgres
+      version: v1
+  - patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: prod-ebs-sc
+    target:
+      group: apps
+      kind: StatefulSet
+      name: redis
+      namespace: redis
+      version: v1
+images:
+  - name: api-gateway
+    newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/api-gateway
+    newTag: placeholder
+  - name: dashboard-api
+    newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/dashboard-api
+    newTag: placeholder
+  - name: inventory-service
+    newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/inventory-service
+    newTag: placeholder
+  - name: notification-service
+    newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/notification-service
+    newTag: placeholder
+  - name: order-service
+    newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/order-service
+    newTag: placeholder
+  - name: payment-service
+    newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/payment-service
+    newTag: placeholder
+  - name: scheduler
+    newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/scheduler
+    newTag: placeholder
+  - name: shipping-service
+    newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/shipping-service
+    newTag: placeholder
+  - name: worker
+    newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/worker
+    newTag: placeholder
