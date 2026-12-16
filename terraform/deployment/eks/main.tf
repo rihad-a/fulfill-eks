@@ -2,7 +2,8 @@ resource "aws_eks_cluster" "main" {
   name = "${var.environment}-${var.cluster_name}"
 
   access_config {
-    authentication_mode = "API"
+    authentication_mode                         = "API"
+    bootstrap_cluster_creator_admin_permissions = false
   }
 
   role_arn = aws_iam_role.cluster.arn
@@ -68,6 +69,7 @@ resource "aws_eks_node_group" "main" {
     aws_iam_role_policy_attachment.AmazonEKSWorkerNodePolicy,
     aws_iam_role_policy_attachment.AmazonEKS_CNI_Policy,
     aws_iam_role_policy_attachment.AmazonEC2ContainerRegistryReadOnly,
+    aws_eks_addon.vpc_cni,
   ]
 }
 
@@ -137,6 +139,13 @@ resource "aws_eks_addon" "vpc_cni" {
   cluster_name                = aws_eks_cluster.main.name
   addon_name                  = "vpc-cni"
   resolve_conflicts_on_update = "PRESERVE"
+
+  configuration_values = jsonencode({
+    env = {
+      ENABLE_PREFIX_DELEGATION = "true"
+      WARM_PREFIX_TARGET       = "1"
+    }
+  })
 }
 
 resource "aws_eks_addon" "kube_proxy" {
