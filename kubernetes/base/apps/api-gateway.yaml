@@ -18,6 +18,19 @@ spec:
       containers:
       - name: api-gateway
         image: api-gateway
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 10
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /livez
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 20
+          failureThreshold: 3
         resources:
           requests:
             cpu: "100m"
