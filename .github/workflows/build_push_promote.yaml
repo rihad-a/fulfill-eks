@@ -1,0 +1,214 @@
+name: Build, push and promote microservice images
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'kubernetes/**'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: push-to-ecr
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-west-2
+
+jobs:
+  # Identifying which services changed since the last push
+
+  identify-changed-services:
+    name: Identify changed services
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      changed_services: ${{ steps.all.outputs.services || steps.identify.outputs.changes }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: All services (manual run)
+        id: all
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+            echo 'services=["api-gateway","dashboard-api","inventory-service","notification-service","order-service","payment-service","scheduler","shipping-service","worker"]' >> "$GITHUB_OUTPUT"
+
+      - name: Run path filter
+        id: identify
+        if: github.event_name == 'push'
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            api-gateway:
+              - 'services/api-gateway/**'
+            dashboard-api:
+              - 'services/dashboard-api/**'
+            inventory-service:
+              - 'services/inventory-service/**'
+            notification-service:
+              - 'services/notification-service/**'
+            order-service:
+              - 'services/order-service/**'
+            payment-service:
+              - 'services/payment-service/**'
+            scheduler:
+              - 'services/scheduler/**'
+            shipping-service:
+              - 'services/shipping-service/**'
+            worker:
+              - 'services/worker/**'
+
+  # Building, scanning and pushing changed service images to ECR
+
+  build-and-push:
+    name: Build and push images to ECR
+    needs: identify-changed-services
+    if: github.ref == 'refs/heads/main' && needs.identify-changed-services.outputs.changed_services != '[]'
+    runs-on: ubuntu-24.04
+
+    strategy:
+      matrix:
+        service_name: ${{ fromJSON(needs.identify-changed-services.outputs.changed_services) }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: Github_Actions
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Check for ECR repository and create if it does not exist
+        run: aws ecr create-repository --region ${{ env.AWS_REGION }} --repository-name ${{ vars.ECR_REGISTRY_NAME }}/${{ matrix.service_name }} || true
+
+      - name: Build Docker image
+        run: |
+            docker build -t ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ vars.ECR_REGISTRY_NAME }}/${{ matrix.service_name }}:${{ github.sha }} ./services/${{ matrix.service_name }}
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: '${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ vars.ECR_REGISTRY_NAME }}/${{ matrix.service_name }}:${{ github.sha }}'
+          format: 'table'
+          exit-code: '0' # Change to '1' in production to fail the build on vulnerabilities
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Push ${{ matrix.service_name }} Docker image
+        run: |
+            aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com
+
+            docker push ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ vars.ECR_REGISTRY_NAME }}/${{ matrix.service_name }}:${{ github.sha }}
+
+  # Updating the dev Kustomize overlay with the new image tags
+
+  dev-overlay-push:
+    name: Dev overlay push
+    needs: [build-and-push, identify-changed-services]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      - name: Generate bot token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: Set new image tags
+        working-directory: kubernetes/overlays/dev
+        run: |
+            for service in ${{ join(fromJSON(needs.identify-changed-services.outputs.changed_services), ' ') }} ; do
+              SERVICE=$service yq -i '(.images[] | select(.name == strenv(SERVICE)) | .newTag) = strenv(GITHUB_SHA)' kustomization.yaml
+            done
+
+      - name: Commit and push
+        run: |
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            if git diff --quiet; then
+              echo "Dev overlay already up to date"
+              exit 0
+            fi
+            git commit -am "Update dev image tags to ${{ github.sha }}"
+            git pull --rebase
+            git push
+
+  # Opening the staging and prod promotion PRs
+
+  promotion-prs:
+    name: Promotion PRs
+    needs: dev-overlay-push
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      - name: Generate bot token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Short SHA
+        id: sha
+        run: |
+            echo "short=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      - name: Copy dev image tags to staging
+        working-directory: kubernetes/overlays
+        run: |
+            yq -i '.images = load("dev/kustomization.yaml").images' staging/kustomization.yaml
+
+      - name: Open staging PR
+        id: staging-pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: promote/staging
+          add-paths: kubernetes/overlays/staging/kustomization.yaml
+          commit-message: Promote ${{ steps.sha.outputs.short }} to staging
+          title: "[1/2] Promote ${{ steps.sha.outputs.short }} to staging"
+          body: Copy dev image tags to staging
+          labels: promotion,staging
+
+      - name: Copy dev image tags to prod
+        working-directory: kubernetes/overlays
+        run: |
+            yq -i '.images = load("dev/kustomization.yaml").images' prod/kustomization.yaml
+
+      - name: Open prod PR
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: promote/prod
+          add-paths: kubernetes/overlays/prod/kustomization.yaml
+          commit-message: Promote ${{ steps.sha.outputs.short }} to prod
+          title: "[2/2] Promote ${{ steps.sha.outputs.short }} to prod"
+          body: Copy dev image tags to prod
+          labels: promotion,prod
