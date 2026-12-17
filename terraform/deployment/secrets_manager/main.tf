@@ -11,6 +11,11 @@ resource "random_password" "jwt_secret" {
   special = false
 }
 
+resource "random_password" "grafana_admin_password" {
+  length  = 24
+  special = false
+}
+
 resource "aws_secretsmanager_secret" "kubernetes_secrets" {
   name                    = "${var.environment}-kubernetes-secrets"
   recovery_window_in_days = var.recovery_window_in_days
@@ -29,5 +34,7 @@ resource "aws_secretsmanager_secret_version" "kubernetes_secret_version" {
     "sqs-queue-url"            = var.worker_queue_url
     "aws-region"               = data.aws_region.current.region
     "jwt-secret"               = random_password.jwt_secret.result
+    "grafana-admin-user"       = "admin"
+    "grafana-admin-password"   = random_password.grafana_admin_password.result
   })
 }
