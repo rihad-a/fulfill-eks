@@ -1,0 +1,4 @@
+txtOwnerId: dev-fulfill-eks-cluster
+
+domainFilters:
+  - dev.networking.rihad.co.uk
