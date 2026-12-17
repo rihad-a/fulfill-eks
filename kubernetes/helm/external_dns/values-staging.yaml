@@ -1,0 +1,4 @@
+txtOwnerId: staging-fulfill-eks-cluster
+
+domainFilters:
+  - staging.networking.rihad.co.uk

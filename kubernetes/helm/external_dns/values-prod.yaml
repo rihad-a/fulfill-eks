@@ -1,0 +1,4 @@
+txtOwnerId: prod-fulfill-eks-cluster
+
+domainFilters:
+  - networking.rihad.co.uk

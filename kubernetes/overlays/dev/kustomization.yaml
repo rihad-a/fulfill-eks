@@ -6,6 +6,7 @@ resources:
   - ../../base/postgres
   - ../../base/redis
   - ../../base/apps
+  - ../../base/monitoring
 patches:
   - patch: |-
       - op: replace
@@ -26,6 +27,19 @@ patches:
       kind: ExternalSecret
       name: apps-external-secret
       namespace: apps
+      version: v1
+  - patch: |-
+      - op: replace
+        path: /spec/data/0/remoteRef/key
+        value: dev-kubernetes-secrets
+      - op: replace
+        path: /spec/data/1/remoteRef/key
+        value: dev-kubernetes-secrets
+    target:
+      group: external-secrets.io
+      kind: ExternalSecret
+      name: grafana-external-secret
+      namespace: monitoring
       version: v1
   - patch: |-
       - op: replace
@@ -64,6 +78,22 @@ patches:
       kind: StatefulSet
       name: redis
       namespace: redis
+      version: v1
+  - patch: |-
+      - op: replace
+        path: /metadata/annotations/cert-manager.io~1cluster-issuer
+        value: letsencrypt-staging
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: dev.networking.rihad.co.uk
+      - op: replace
+        path: /spec/rules/0/host
+        value: dev.networking.rihad.co.uk
+    target:
+      group: networking.k8s.io
+      kind: Ingress
+      name: apps-ingress
+      namespace: apps
       version: v1
 images:
   - name: api-gateway

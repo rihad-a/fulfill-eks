@@ -1,0 +1,10 @@
+grafana:
+  ingress:
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - grafana.networking.rihad.co.uk
+    tls:
+      - secretName: grafana-tls
+        hosts:
+          - grafana.networking.rihad.co.uk
