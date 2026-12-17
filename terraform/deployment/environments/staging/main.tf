@@ -17,30 +17,33 @@ module "eks" {
 
   # Module Variables
 
-  private_subnet_ids  = module.vpc.private_subnet_ids
-  worker_queue_arn    = module.sqs.worker_queue_arn
-  worker_dlq_arn      = module.sqs.worker_dlq_arn
+  private_subnet_ids    = module.vpc.private_subnet_ids
+  worker_queue_arn      = module.sqs.worker_queue_arn
+  worker_dlq_arn        = module.sqs.worker_dlq_arn
   kubernetes_secret_arn = module.secrets_manager.kubernetes_secret_arn
 
   # EKS Variables
 
-  environment                      = var.environment
-  cluster_name                     = var.cluster_name
-  cluster_version                  = var.cluster_version
-  node_group_name                  = var.node_group_name
-  node_group_desired_size          = var.node_group_desired_size
-  node_group_max_size              = var.node_group_max_size
-  node_group_min_size              = var.node_group_min_size
-  admin_user_arn                   = var.admin_user_arn
-  eks_public_access_cidrs          = var.eks_public_access_cidrs
-  sqs_pod_identity_role_name       = var.sqs_pod_identity_role_name
-  sqs_pod_identity_policy_name     = var.sqs_pod_identity_policy_name
-  sqs_pod_identity_service_account = var.sqs_pod_identity_service_account
-  eso_pod_identity_role_name       = var.eso_pod_identity_role_name
-  eso_pod_identity_policy_name     = var.eso_pod_identity_policy_name
-  ebs_csi_pod_identity_role_name   = var.ebs_csi_pod_identity_role_name
-  s3_postgresql_snapshot_bucket_name = var.s3_postgresql_snapshot_bucket_name
-  s3_postgresql_pod_identity_role_name = var.s3_postgresql_pod_identity_role_name
+  environment                            = var.environment
+  cluster_name                           = var.cluster_name
+  cluster_version                        = var.cluster_version
+  node_group_name                        = var.node_group_name
+  node_group_desired_size                = var.node_group_desired_size
+  node_group_max_size                    = var.node_group_max_size
+  node_group_min_size                    = var.node_group_min_size
+  admin_user_arn                         = var.admin_user_arn
+  eks_public_access_cidrs                = var.eks_public_access_cidrs
+  sqs_pod_identity_role_name             = var.sqs_pod_identity_role_name
+  sqs_pod_identity_policy_name           = var.sqs_pod_identity_policy_name
+  sqs_pod_identity_service_account       = var.sqs_pod_identity_service_account
+  eso_pod_identity_role_name             = var.eso_pod_identity_role_name
+  eso_pod_identity_policy_name           = var.eso_pod_identity_policy_name
+  ebs_csi_pod_identity_role_name         = var.ebs_csi_pod_identity_role_name
+  external_dns_pod_identity_role_name    = var.external_dns_pod_identity_role_name
+  external_dns_pod_identity_policy_name  = var.external_dns_pod_identity_policy_name
+  hosted_zone_name                       = var.hosted_zone_name
+  s3_postgresql_snapshot_bucket_name     = var.s3_postgresql_snapshot_bucket_name
+  s3_postgresql_pod_identity_role_name   = var.s3_postgresql_pod_identity_role_name
   s3_postgresql_pod_identity_policy_name = var.s3_postgresql_pod_identity_policy_name
 }
 
@@ -69,5 +72,5 @@ module "secrets_manager" {
   postgres_user                      = var.postgres_user
   postgres_db                        = var.postgres_db
   s3_postgresql_snapshot_bucket_name = var.s3_postgresql_snapshot_bucket_name
-  recovery_window_in_days             = var.recovery_window_in_days
+  recovery_window_in_days            = var.recovery_window_in_days
 }
