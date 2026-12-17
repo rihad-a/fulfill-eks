@@ -106,8 +106,8 @@ resource "aws_iam_role_policy_attachment" "AmazonEC2ContainerRegistryReadOnly" {
 # Creating the EKS Pod Identity agent addon
 
 resource "aws_eks_addon" "pod_identity_agent" {
-  cluster_name  = aws_eks_cluster.main.name
-  addon_name    = "eks-pod-identity-agent"
+  cluster_name                = aws_eks_cluster.main.name
+  addon_name                  = "eks-pod-identity-agent"
   resolve_conflicts_on_update = "PRESERVE"
 
   depends_on = [
@@ -125,7 +125,7 @@ resource "aws_eks_access_entry" "admin_user_access" {
 
 resource "aws_eks_access_policy_association" "admin_user_access_policy" {
   cluster_name  = aws_eks_cluster.main.name
-  principal_arn = var.admin_user_arn
+  principal_arn = aws_eks_access_entry.admin_user_access.principal_arn
   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
 
   access_scope {
@@ -133,7 +133,7 @@ resource "aws_eks_access_policy_association" "admin_user_access_policy" {
   }
 }
 
-# EKS networking and DNS, and EBS CSI driver addons
+# EKS networking, DNS, Snapshot Controller, and EBS CSI driver addons
 
 resource "aws_eks_addon" "vpc_cni" {
   cluster_name                = aws_eks_cluster.main.name
@@ -174,6 +174,16 @@ resource "aws_eks_addon" "ebs_csi_driver" {
     aws_eks_addon.pod_identity_agent,
     aws_iam_role_policy_attachment.ebs_csi_pod_identity_policy_attachment,
     aws_eks_pod_identity_association.ebs_csi_pod_identity_association
+  ]
+}
+
+resource "aws_eks_addon" "snapshot_controller" {
+  cluster_name                = aws_eks_cluster.main.name
+  addon_name                  = "snapshot-controller"
+  resolve_conflicts_on_update = "PRESERVE"
+
+  depends_on = [
+    aws_eks_node_group.main
   ]
 }
 
@@ -325,19 +335,88 @@ resource "aws_eks_pod_identity_association" "ebs_csi_pod_identity_association" {
   role_arn        = aws_iam_role.ebs_csi_pod_identity.arn
 }
 
+# Pod Identity Association for ExternalDNS
+
+data "aws_route53_zone" "hosted_zone" {
+  name = var.hosted_zone_name
+}
+
+resource "aws_iam_role" "external_dns_pod_identity" {
+  name = "${var.environment}-${var.external_dns_pod_identity_role_name}-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = [
+          "sts:AssumeRole",
+          "sts:TagSession"
+        ]
+        Effect = "Allow"
+        Sid    = ""
+        Principal = {
+          Service = "pods.eks.amazonaws.com"
+        }
+      },
+    ]
+  })
+}
+
+resource "aws_iam_policy" "external_dns_pod_identity_policy" {
+  name = "${var.environment}-${var.external_dns_pod_identity_policy_name}"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "route53:ChangeResourceRecordSets"
+        ]
+        Resource = [
+          data.aws_route53_zone.hosted_zone.arn
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "route53:ListHostedZones",
+          "route53:ListResourceRecordSets",
+          "route53:ListTagsForResources"
+        ]
+        Resource = [
+          "*"
+        ]
+      },
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "external_dns_pod_identity_policy_attachment" {
+  policy_arn = aws_iam_policy.external_dns_pod_identity_policy.arn
+  role       = aws_iam_role.external_dns_pod_identity.name
+}
+
+resource "aws_eks_pod_identity_association" "external_dns_pod_identity_association" {
+  cluster_name    = aws_eks_cluster.main.name
+  namespace       = "external-dns"
+  service_account = "external-dns"
+  role_arn        = aws_iam_role.external_dns_pod_identity.arn
+}
+
 # Creating Pod Identity Association for StatefulSet S3 Backup
 
 resource "aws_s3_bucket" "s3bucket" {
   bucket = "${var.environment}-${var.s3_postgresql_snapshot_bucket_name}"
 }
 
- resource "aws_kms_key" "s3bucket" {
-   description             = "KMS key for encrypting the PostgreSQL snapshot S3 bucket"
-   deletion_window_in_days = 7
-   enable_key_rotation     = true
- }
+resource "aws_kms_key" "s3bucket" {
+  description             = "KMS key for encrypting the PostgreSQL snapshot S3 bucket"
+  deletion_window_in_days = 7
+  enable_key_rotation     = true
+}
 
- resource "aws_s3_bucket_server_side_encryption_configuration" "s3bucket" {
+resource "aws_s3_bucket_server_side_encryption_configuration" "s3bucket" {
   bucket = aws_s3_bucket.s3bucket.id
   rule {
     apply_server_side_encryption_by_default {
@@ -348,30 +427,30 @@ resource "aws_s3_bucket" "s3bucket" {
   }
 }
 
- data "aws_iam_policy_document" "s3bucket_deny_insecure_transport" {
-   statement {
-     sid    = "DenyInsecureTransport"
-     effect = "Deny"
-     principals {
-       type        = "*"
-       identifiers = ["*"]
-     }
-     actions = ["s3:*"]
-     resources = [
-       aws_s3_bucket.s3bucket.arn,
-       "${aws_s3_bucket.s3bucket.arn}/*"
-     ]
-     condition {
-       test     = "Bool"
-       variable = "aws:SecureTransport"
-       values   = ["false"]
-     }
-   }
- }
- resource "aws_s3_bucket_policy" "s3bucket" {
-   bucket = aws_s3_bucket.s3bucket.id
-   policy = data.aws_iam_policy_document.s3bucket_deny_insecure_transport.json
- }
+data "aws_iam_policy_document" "s3bucket_deny_insecure_transport" {
+  statement {
+    sid    = "DenyInsecureTransport"
+    effect = "Deny"
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    actions = ["s3:*"]
+    resources = [
+      aws_s3_bucket.s3bucket.arn,
+      "${aws_s3_bucket.s3bucket.arn}/*"
+    ]
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+resource "aws_s3_bucket_policy" "s3bucket" {
+  bucket = aws_s3_bucket.s3bucket.id
+  policy = data.aws_iam_policy_document.s3bucket_deny_insecure_transport.json
+}
 
 resource "aws_s3_bucket_versioning" "s3bucket" {
   bucket = aws_s3_bucket.s3bucket.id
@@ -386,6 +465,28 @@ resource "aws_s3_bucket_public_access_block" "s3bucket" {
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "s3bucket" {
+  bucket = aws_s3_bucket.s3bucket.id
+
+  rule {
+    id     = "Delete PostgreSQL dumps older than 30 days"
+    status = "Enabled"
+    filter {
+      prefix = "snapshots/"
+    }
+    expiration {
+      days = 30
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+  }
+
+  depends_on = [
+    aws_s3_bucket_versioning.s3bucket
+  ]
 }
 
 resource "aws_iam_role" "s3_postgresql_pod_identity" {

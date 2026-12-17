@@ -104,6 +104,21 @@ variable "ebs_csi_pod_identity_role_name" {
   type        = string
 }
 
+variable "external_dns_pod_identity_role_name" {
+  description = "The name of the IAM role for the ExternalDNS pod identity association"
+  type        = string
+}
+
+variable "external_dns_pod_identity_policy_name" {
+  description = "The name of the IAM policy for the ExternalDNS pod identity association"
+  type        = string
+}
+
+variable "hosted_zone_name" {
+  description = "The name of the Route 53 hosted zone managed by ExternalDNS"
+  type        = string
+}
+
 variable "s3_postgresql_snapshot_bucket_name" {
   description = "The name of the S3 bucket for PostgreSQL snapshots"
   type        = string
