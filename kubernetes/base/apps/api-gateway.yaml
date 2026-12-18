@@ -15,6 +15,13 @@ spec:
       labels:
         app: api-gateway
     spec:
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app: api-gateway
       containers:
       - name: api-gateway
         image: api-gateway
@@ -63,3 +70,14 @@ spec:
     - name: api-gateway
       port: 8080
       targetPort: 8080
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-gateway
+  namespace: apps
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: api-gateway

@@ -15,6 +15,13 @@ spec:
       labels:
         app: dashboard-api
     spec:
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app: dashboard-api
       containers:
         - name: dashboard-api
           image: dashboard-api
@@ -60,3 +67,14 @@ spec:
     - name: http
       port: 8086
       targetPort: 8086
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: dashboard-api
+  namespace: apps
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: dashboard-api
