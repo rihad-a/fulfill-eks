@@ -9,3 +9,6 @@ env:
 
 sources:
   - ingress
+
+extraArgs:
+  - --aws-zone-match-parent
