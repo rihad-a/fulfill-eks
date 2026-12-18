@@ -15,6 +15,13 @@ spec:
       labels:
         app: notification-service
     spec:
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app: notification-service
       containers:
         - name: notification-service
           image: notification-service
@@ -60,3 +67,14 @@ spec:
     - name: http
       port: 8084
       targetPort: 8084
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notification-service
+  namespace: apps
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: notification-service

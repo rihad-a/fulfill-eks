@@ -15,6 +15,13 @@ spec:
       labels:
         app: shipping-service
     spec:
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app: shipping-service
       serviceAccountName: sqs-sa
       containers:
         - name: shipping-service
@@ -71,3 +78,14 @@ spec:
     - name: http
       port: 8085
       targetPort: 8085
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: shipping-service
+  namespace: apps
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: shipping-service
