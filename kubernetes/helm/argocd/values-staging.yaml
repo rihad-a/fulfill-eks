@@ -1,0 +1,5 @@
+server:
+  ingress:
+    hostname: argocd.staging.networking.rihad.co.uk
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-staging

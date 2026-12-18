@@ -1,0 +1,5 @@
+server:
+  ingress:
+    hostname: argocd.networking.rihad.co.uk
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
