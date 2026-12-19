@@ -22,8 +22,15 @@ resource "aws_eks_cluster" "main" {
   ]
 }
 
+# Permissions boundary created in bootstrap, required on every role below
+
+data "aws_iam_policy" "workload_boundary" {
+  name = "fulfill-eks-workload-boundary"
+}
+
 resource "aws_iam_role" "cluster" {
-  name = "${var.environment}-${var.cluster_name}-role"
+  name                 = "${var.environment}-${var.cluster_name}-role"
+  permissions_boundary = data.aws_iam_policy.workload_boundary.arn
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -74,7 +81,8 @@ resource "aws_eks_node_group" "main" {
 }
 
 resource "aws_iam_role" "node_group" {
-  name = "${var.environment}-${var.node_group_name}-role"
+  name                 = "${var.environment}-${var.node_group_name}-role"
+  permissions_boundary = data.aws_iam_policy.workload_boundary.arn
 
   assume_role_policy = jsonencode({
     Statement = [{
@@ -212,7 +220,8 @@ resource "aws_eks_addon" "snapshot_controller" {
 # Pod Identity Association for SQS
 
 resource "aws_iam_role" "sqs_pod_identity" {
-  name = "${var.environment}-${var.sqs_pod_identity_role_name}-role"
+  name                 = "${var.environment}-${var.sqs_pod_identity_role_name}-role"
+  permissions_boundary = data.aws_iam_policy.workload_boundary.arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -270,7 +279,8 @@ resource "aws_eks_pod_identity_association" "sqs_pod_identity_association" {
 # Pod Identity Association for External Secrets Operator
 
 resource "aws_iam_role" "eso_pod_identity" {
-  name = "${var.environment}-${var.eso_pod_identity_role_name}-role"
+  name                 = "${var.environment}-${var.eso_pod_identity_role_name}-role"
+  permissions_boundary = data.aws_iam_policy.workload_boundary.arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -325,7 +335,8 @@ resource "aws_eks_pod_identity_association" "eso_pod_identity_association" {
 # Pod Identity Association for the EBS CSI Driver
 
 resource "aws_iam_role" "ebs_csi_pod_identity" {
-  name = "${var.environment}-${var.ebs_csi_pod_identity_role_name}-role"
+  name                 = "${var.environment}-${var.ebs_csi_pod_identity_role_name}-role"
+  permissions_boundary = data.aws_iam_policy.workload_boundary.arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -364,7 +375,8 @@ data "aws_route53_zone" "hosted_zone" {
 }
 
 resource "aws_iam_role" "external_dns_pod_identity" {
-  name = "${var.environment}-${var.external_dns_pod_identity_role_name}-role"
+  name                 = "${var.environment}-${var.external_dns_pod_identity_role_name}-role"
+  permissions_boundary = data.aws_iam_policy.workload_boundary.arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -512,7 +524,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "s3bucket" {
 }
 
 resource "aws_iam_role" "s3_postgresql_pod_identity" {
-  name = "${var.environment}-${var.s3_postgresql_pod_identity_role_name}-role"
+  name                 = "${var.environment}-${var.s3_postgresql_pod_identity_role_name}-role"
+  permissions_boundary = data.aws_iam_policy.workload_boundary.arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

@@ -21,7 +21,12 @@ variable "domain_zone_id" {
 
 variable "github_oidc_subject" {
   type        = string
-  description = "The GitHub OIDC subject allowed to assume the pipeline roles"
+  description = "The GitHub OIDC subject allowed to assume the app pipeline role"
+}
+
+variable "github_infra_oidc_subjects" {
+  type        = list(string)
+  description = "The exact GitHub OIDC subjects (GitHub Environments) allowed to assume the infra pipeline role"
 }
 
 variable "github_app_role_name" {

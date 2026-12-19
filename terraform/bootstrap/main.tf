@@ -161,6 +161,53 @@ resource "aws_iam_role_policy_attachment" "github_app_policy_attachment" {
   role       = aws_iam_role.github_app.name
 }
 
+# Permissions boundary required on every role the infra pipeline creates
+
+resource "aws_iam_policy" "workload_boundary" {
+  name = "fulfill-eks-workload-boundary"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "*"
+        ]
+        Resource = [
+          "*"
+        ]
+      },
+      {
+        Effect = "Deny"
+        Action = [
+          "iam:CreateRole",
+          "iam:CreateUser",
+          "iam:CreateAccessKey",
+          "iam:CreateLoginProfile",
+          "iam:CreatePolicy",
+          "iam:CreatePolicyVersion",
+          "iam:SetDefaultPolicyVersion",
+          "iam:AttachRolePolicy",
+          "iam:AttachUserPolicy",
+          "iam:AttachGroupPolicy",
+          "iam:PutRolePolicy",
+          "iam:PutUserPolicy",
+          "iam:PutGroupPolicy",
+          "iam:AddUserToGroup",
+          "iam:PassRole",
+          "iam:UpdateAssumeRolePolicy",
+          "iam:PutRolePermissionsBoundary",
+          "iam:DeleteRolePermissionsBoundary"
+        ]
+        Resource = [
+          "*"
+        ]
+      },
+    ]
+  })
+}
+
 # Role for the Terraform and Kubernetes pipelines
 
 resource "aws_iam_role" "github_infra" {
@@ -178,9 +225,7 @@ resource "aws_iam_role" "github_infra" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          }
-          StringLike = {
-            "token.actions.githubusercontent.com:sub" = var.github_oidc_subject
+            "token.actions.githubusercontent.com:sub" = var.github_infra_oidc_subjects
           }
         }
       },
@@ -188,8 +233,34 @@ resource "aws_iam_role" "github_infra" {
   })
 }
 
-resource "aws_iam_role_policy_attachment" "github_infra_poweruser" {
-  policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+resource "aws_iam_policy" "github_infra_services_policy" {
+  name = "${var.github_infra_role_name}-services-policy"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ec2:*",
+          "eks:*",
+          "kms:*",
+          "s3:*",
+          "sqs:*",
+          "secretsmanager:*",
+          "route53:Get*",
+          "route53:List*"
+        ]
+        Resource = [
+          "*"
+        ]
+      },
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "github_infra_services_policy_attachment" {
+  policy_arn = aws_iam_policy.github_infra_services_policy.arn
   role       = aws_iam_role.github_infra.name
 }
 
@@ -202,32 +273,68 @@ resource "aws_iam_policy" "github_infra_iam_policy" {
       {
         Effect = "Allow"
         Action = [
-          "iam:CreateRole",
-          "iam:DeleteRole",
           "iam:GetRole",
-          "iam:UpdateAssumeRolePolicy",
-          "iam:TagRole",
-          "iam:UntagRole",
+          "iam:GetRolePolicy",
           "iam:ListRoleTags",
           "iam:ListRolePolicies",
           "iam:ListAttachedRolePolicies",
           "iam:ListInstanceProfilesForRole",
-          "iam:AttachRolePolicy",
-          "iam:DetachRolePolicy",
-          "iam:PutRolePolicy",
-          "iam:GetRolePolicy",
-          "iam:DeleteRolePolicy",
-          "iam:CreatePolicy",
-          "iam:DeletePolicy",
           "iam:GetPolicy",
+          "iam:ListPolicies",
           "iam:GetPolicyVersion",
           "iam:ListPolicyVersions",
+          "iam:ListPolicyTags"
+        ]
+        Resource = [
+          "*"
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "iam:DeleteRole",
+          "iam:UpdateAssumeRolePolicy",
+          "iam:TagRole",
+          "iam:UntagRole",
+          "iam:DetachRolePolicy",
+          "iam:PassRole"
+        ]
+        Resource = [
+          "*"
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "iam:CreateRole",
+          "iam:AttachRolePolicy"
+        ]
+        Resource = [
+          "*"
+        ]
+        Condition = {
+          StringEquals = {
+            "iam:PermissionsBoundary" = aws_iam_policy.workload_boundary.arn
+          }
+        }
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "iam:CreatePolicy",
+          "iam:DeletePolicy",
           "iam:CreatePolicyVersion",
           "iam:DeletePolicyVersion",
           "iam:TagPolicy",
-          "iam:UntagPolicy",
-          "iam:ListPolicyTags",
-          "iam:PassRole",
+          "iam:UntagPolicy"
+        ]
+        Resource = [
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/*"
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
           "iam:CreateServiceLinkedRole"
         ]
         Resource = [
@@ -241,12 +348,4 @@ resource "aws_iam_policy" "github_infra_iam_policy" {
 resource "aws_iam_role_policy_attachment" "github_infra_iam_policy_attachment" {
   policy_arn = aws_iam_policy.github_infra_iam_policy.arn
   role       = aws_iam_role.github_infra.name
-}
-
-output "github_app_role_arn" {
-  value = aws_iam_role.github_app.arn
-}
-
-output "github_infra_role_arn" {
-  value = aws_iam_role.github_infra.arn
 }
