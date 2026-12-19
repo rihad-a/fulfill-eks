@@ -32,6 +32,7 @@ module "eks" {
   node_group_max_size                    = var.node_group_max_size
   node_group_min_size                    = var.node_group_min_size
   admin_user_arn                         = var.admin_user_arn
+  github_infra_role_name                 = var.github_infra_role_name
   eks_public_access_cidrs                = var.eks_public_access_cidrs
   sqs_pod_identity_role_name             = var.sqs_pod_identity_role_name
   sqs_pod_identity_policy_name           = var.sqs_pod_identity_policy_name
