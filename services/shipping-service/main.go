@@ -11,9 +11,13 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	_ "github.com/lib/pq"
 )
 
@@ -409,18 +413,54 @@ func generateTrackingNumber(carrier string) string {
 	return fmt.Sprintf("%s%d%d", prefix, time.Now().UnixNano(), rand.Intn(100000))
 }
 
+var (
+	sqsOnce   sync.Once
+	sqsClient *sqs.Client
+)
+
+// getSQSClient builds the SQS client once. Credentials come from EKS Pod Identity,
+// region from AWS_REGION.
+func getSQSClient() *sqs.Client {
+	sqsOnce.Do(func() {
+		cfg, err := config.LoadDefaultConfig(context.Background())
+		if err != nil {
+			log.Printf("WARNING: failed to load AWS config, events will not be sent: %v", err)
+			return
+		}
+		sqsClient = sqs.NewFromConfig(cfg)
+	})
+	return sqsClient
+}
+
 func publishEvent(eventType string, payload map[string]interface{}) {
 	sqsQueue := os.Getenv("SQS_QUEUE_URL")
 	if sqsQueue == "" {
 		log.Printf("Event (no SQS): %s %v", eventType, payload)
 		return
 	}
+
 	event := map[string]interface{}{
 		"type":      eventType,
 		"payload":   payload,
 		"timestamp": time.Now().UTC().Format(time.RFC3339),
 	}
 	data, _ := json.Marshal(event)
+
+	client := getSQSClient()
+	if client == nil {
+		log.Printf("Event (SQS unavailable): %s", string(data))
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := client.SendMessage(ctx, &sqs.SendMessageInput{
+		QueueUrl:    aws.String(sqsQueue),
+		MessageBody: aws.String(string(data)),
+	}); err != nil {
+		log.Printf("ERROR: failed to publish %s to SQS: %v", eventType, err)
+		return
+	}
 	log.Printf("Event -> SQS: %s", string(data))
 }
 

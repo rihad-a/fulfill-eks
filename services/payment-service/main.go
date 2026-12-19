@@ -11,9 +11,13 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	_ "github.com/lib/pq"
 )
 
@@ -222,12 +226,21 @@ func handleRefund(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		PaymentID string  `json:"payment_id"`
+		OrderID   int     `json:"order_id"`
 		Amount    float64 `json:"amount"`
 		Reason    string  `json:"reason"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpError(w, "invalid request body", http.StatusBadRequest)
 		return
+	}
+
+	// Allow refunding by order: use the order's latest completed payment
+	if req.PaymentID == "" && req.OrderID != 0 {
+		db.QueryRow(
+			"SELECT id FROM payments WHERE order_id = $1 AND status = 'completed' AND (method IS NULL OR method != 'refund') ORDER BY created_at DESC LIMIT 1",
+			req.OrderID,
+		).Scan(&req.PaymentID)
 	}
 
 	// Get original payment
@@ -371,18 +384,54 @@ func generatePaymentID() string {
 	return fmt.Sprintf("pay_%d_%d", time.Now().UnixNano(), rand.Intn(10000))
 }
 
+var (
+	sqsOnce   sync.Once
+	sqsClient *sqs.Client
+)
+
+// getSQSClient builds the SQS client once. Credentials come from EKS Pod Identity,
+// region from AWS_REGION.
+func getSQSClient() *sqs.Client {
+	sqsOnce.Do(func() {
+		cfg, err := config.LoadDefaultConfig(context.Background())
+		if err != nil {
+			log.Printf("WARNING: failed to load AWS config, events will not be sent: %v", err)
+			return
+		}
+		sqsClient = sqs.NewFromConfig(cfg)
+	})
+	return sqsClient
+}
+
 func publishEvent(eventType string, payload map[string]interface{}) {
 	sqsQueue := os.Getenv("SQS_QUEUE_URL")
 	if sqsQueue == "" {
 		log.Printf("Event (no SQS): %s %v", eventType, payload)
 		return
 	}
+
 	event := map[string]interface{}{
 		"type":      eventType,
 		"payload":   payload,
 		"timestamp": time.Now().UTC().Format(time.RFC3339),
 	}
 	data, _ := json.Marshal(event)
+
+	client := getSQSClient()
+	if client == nil {
+		log.Printf("Event (SQS unavailable): %s", string(data))
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := client.SendMessage(ctx, &sqs.SendMessageInput{
+		QueueUrl:    aws.String(sqsQueue),
+		MessageBody: aws.String(string(data)),
+	}); err != nil {
+		log.Printf("ERROR: failed to publish %s to SQS: %v", eventType, err)
+		return
+	}
 	log.Printf("Event -> SQS: %s", string(data))
 }
 
