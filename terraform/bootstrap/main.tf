@@ -300,7 +300,9 @@ resource "aws_iam_policy" "github_infra_iam_policy" {
           "iam:PassRole"
         ]
         Resource = [
-          "*"
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/dev-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/staging-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/prod-*"
         ]
       },
       {
@@ -329,7 +331,9 @@ resource "aws_iam_policy" "github_infra_iam_policy" {
           "iam:UntagPolicy"
         ]
         Resource = [
-          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/*"
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/dev-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/staging-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/prod-*"
         ]
       },
       {
