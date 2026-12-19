@@ -702,6 +702,15 @@ resource "aws_iam_policy" "karpenter_controller_policy" {
       {
         Effect = "Allow"
         Action = [
+          "iam:ListInstanceProfiles"
+        ]
+        Resource = [
+          "*"
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
           "eks:DescribeCluster"
         ]
         Resource = [
