@@ -89,3 +89,164 @@ resource "cloudflare_dns_record" "route53-ns" {
   content = element(aws_route53_zone.networking.name_servers, count.index)
   zone_id = data.cloudflare_zone.domain_zone.zone_id
 }
+
+# GitHub Actions OIDC Roles
+
+data "aws_iam_openid_connect_provider" "github" {
+  url = "https://token.actions.githubusercontent.com"
+}
+
+# Role for the build, push and promote pipeline
+
+resource "aws_iam_role" "github_app" {
+  name = var.github_app_role_name
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRoleWithWebIdentity"
+        Effect = "Allow"
+        Principal = {
+          Federated = data.aws_iam_openid_connect_provider.github.arn
+        }
+        Condition = {
+          StringEquals = {
+            "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          }
+          StringLike = {
+            "token.actions.githubusercontent.com:sub" = var.github_oidc_subject
+          }
+        }
+      },
+    ]
+  })
+}
+
+resource "aws_iam_policy" "github_app_policy" {
+  name = "${var.github_app_role_name}-policy"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ecr:GetAuthorizationToken"
+        ]
+        Resource = [
+          "*"
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "ecr:CreateRepository",
+          "ecr:BatchCheckLayerAvailability",
+          "ecr:InitiateLayerUpload",
+          "ecr:UploadLayerPart",
+          "ecr:CompleteLayerUpload",
+          "ecr:PutImage"
+        ]
+        Resource = [
+          "arn:aws:ecr:eu-west-2:${data.aws_caller_identity.current.account_id}:repository/fulfill-eks/*"
+        ]
+      },
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "github_app_policy_attachment" {
+  policy_arn = aws_iam_policy.github_app_policy.arn
+  role       = aws_iam_role.github_app.name
+}
+
+# Role for the Terraform and Kubernetes pipelines
+
+resource "aws_iam_role" "github_infra" {
+  name = var.github_infra_role_name
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRoleWithWebIdentity"
+        Effect = "Allow"
+        Principal = {
+          Federated = data.aws_iam_openid_connect_provider.github.arn
+        }
+        Condition = {
+          StringEquals = {
+            "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          }
+          StringLike = {
+            "token.actions.githubusercontent.com:sub" = var.github_oidc_subject
+          }
+        }
+      },
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "github_infra_poweruser" {
+  policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+  role       = aws_iam_role.github_infra.name
+}
+
+resource "aws_iam_policy" "github_infra_iam_policy" {
+  name = "${var.github_infra_role_name}-iam-policy"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "iam:CreateRole",
+          "iam:DeleteRole",
+          "iam:GetRole",
+          "iam:UpdateAssumeRolePolicy",
+          "iam:TagRole",
+          "iam:UntagRole",
+          "iam:ListRoleTags",
+          "iam:ListRolePolicies",
+          "iam:ListAttachedRolePolicies",
+          "iam:ListInstanceProfilesForRole",
+          "iam:AttachRolePolicy",
+          "iam:DetachRolePolicy",
+          "iam:PutRolePolicy",
+          "iam:GetRolePolicy",
+          "iam:DeleteRolePolicy",
+          "iam:CreatePolicy",
+          "iam:DeletePolicy",
+          "iam:GetPolicy",
+          "iam:GetPolicyVersion",
+          "iam:ListPolicyVersions",
+          "iam:CreatePolicyVersion",
+          "iam:DeletePolicyVersion",
+          "iam:TagPolicy",
+          "iam:UntagPolicy",
+          "iam:ListPolicyTags",
+          "iam:PassRole",
+          "iam:CreateServiceLinkedRole"
+        ]
+        Resource = [
+          "*"
+        ]
+      },
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "github_infra_iam_policy_attachment" {
+  policy_arn = aws_iam_policy.github_infra_iam_policy.arn
+  role       = aws_iam_role.github_infra.name
+}
+
+output "github_app_role_arn" {
+  value = aws_iam_role.github_app.arn
+}
+
+output "github_infra_role_arn" {
+  value = aws_iam_role.github_infra.arn
+}
