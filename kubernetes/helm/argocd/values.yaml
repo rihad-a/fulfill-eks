@@ -15,6 +15,12 @@ configs:
         end
       end
       return hs
+  repositories:
+    karpenter:
+      type: helm
+      name: karpenter
+      url: public.ecr.aws/karpenter
+      enableOCI: "true"
 
 server:
   ingress:
