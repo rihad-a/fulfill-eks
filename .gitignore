@@ -23,6 +23,7 @@ services/worker/worker
 *.tfstate
 *.tfstate.backup
 *.tfvars
+!terraform/deployment/environments/*/terraform.tfvars
 .terraform.lock.hcl
 
 # Kubernetes
