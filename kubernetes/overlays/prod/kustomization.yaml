@@ -110,16 +110,16 @@ images:
     newTag: 48921f93bd5499f29a3316ba9d7b569c41b8abe6
   - name: order-service
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/order-service
-    newTag: 48921f93bd5499f29a3316ba9d7b569c41b8abe6
+    newTag: 6089c8bb037b20042b4f6326e3d60c9d817e98bd
   - name: payment-service
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/payment-service
-    newTag: 48921f93bd5499f29a3316ba9d7b569c41b8abe6
+    newTag: 6089c8bb037b20042b4f6326e3d60c9d817e98bd
   - name: scheduler
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/scheduler
     newTag: 48921f93bd5499f29a3316ba9d7b569c41b8abe6
   - name: shipping-service
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/shipping-service
-    newTag: 48921f93bd5499f29a3316ba9d7b569c41b8abe6
+    newTag: 6089c8bb037b20042b4f6326e3d60c9d817e98bd
   - name: worker
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/worker
-    newTag: 48921f93bd5499f29a3316ba9d7b569c41b8abe6
+    newTag: 6089c8bb037b20042b4f6326e3d60c9d817e98bd
