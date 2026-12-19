@@ -204,6 +204,9 @@ func handleEvent(client *http.Client, services map[string]string, event Event) e
 			return err
 
 		case "shipped":
+			if err := syncShipment(client, services, orderID, "in_transit"); err != nil {
+				return err
+			}
 			customerID, err := orderCustomer(client, services, orderID)
 			if err != nil {
 				return err
@@ -212,6 +215,9 @@ func handleEvent(client *http.Client, services map[string]string, event Event) e
 			return notify(client, services, customerID, "order_shipped", map[string]interface{}{"OrderID": orderID})
 
 		case "delivered":
+			if err := syncShipment(client, services, orderID, "delivered"); err != nil {
+				return err
+			}
 			customerID, err := orderCustomer(client, services, orderID)
 			if err != nil {
 				return err
@@ -220,6 +226,9 @@ func handleEvent(client *http.Client, services map[string]string, event Event) e
 			return notify(client, services, customerID, "order_delivered", map[string]interface{}{"OrderID": orderID})
 
 		case "cancelled":
+			if err := syncShipment(client, services, orderID, "cancelled"); err != nil {
+				return err
+			}
 			log.Printf("  -> Releasing inventory reservation for order %d", orderID)
 			if _, err := call(client, http.MethodPost, services["inventory"]+"/release", map[string]interface{}{"order_id": orderID}, nil); err != nil {
 				return err
@@ -297,6 +306,17 @@ func updateOrderStatus(client *http.Client, services map[string]string, orderID 
 	_, err := call(client, http.MethodPut, services["order"]+"/status", map[string]interface{}{
 		"order_id":   orderID,
 		"new_status": status,
+	}, nil)
+	return err
+}
+
+// syncShipment keeps the shipment status in step with an order status set from the
+// dashboard. A 404 means the order has no shipment yet, which is fine.
+func syncShipment(client *http.Client, services map[string]string, orderID int, status string) error {
+	log.Printf("  -> Updating shipment for order %d to %s", orderID, status)
+	_, err := call(client, http.MethodPut, services["shipping"]+"/shipments/status", map[string]interface{}{
+		"order_id": orderID,
+		"status":   status,
 	}, nil)
 	return err
 }
