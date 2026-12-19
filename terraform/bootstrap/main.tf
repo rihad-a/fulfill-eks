@@ -192,6 +192,22 @@ resource "aws_iam_policy" "workload_boundary" {
           "*"
         ]
       },
+      {
+        Effect = "Allow"
+        Action = [
+          "iam:PassRole"
+        ]
+        Resource = [
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/dev-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/staging-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/prod-*"
+        ]
+        Condition = {
+          StringEquals = {
+            "iam:PassedToService" = "ec2.amazonaws.com"
+          }
+        }
+      },
     ]
   })
 }
@@ -267,6 +283,7 @@ resource "aws_iam_policy" "github_infra_iam_policy" {
           "iam:ListRolePolicies",
           "iam:ListAttachedRolePolicies",
           "iam:ListInstanceProfilesForRole",
+          "iam:GetInstanceProfile",
           "iam:GetPolicy",
           "iam:ListPolicies",
           "iam:GetPolicyVersion",
@@ -351,6 +368,22 @@ resource "aws_iam_policy" "github_infra_iam_policy" {
           "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/dev-*",
           "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/staging-*",
           "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/prod-*"
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "iam:CreateInstanceProfile",
+          "iam:DeleteInstanceProfile",
+          "iam:AddRoleToInstanceProfile",
+          "iam:RemoveRoleFromInstanceProfile",
+          "iam:TagInstanceProfile",
+          "iam:UntagInstanceProfile"
+        ]
+        Resource = [
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:instance-profile/dev-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:instance-profile/staging-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:instance-profile/prod-*"
         ]
       },
       {
