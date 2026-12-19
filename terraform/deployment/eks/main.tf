@@ -133,6 +133,28 @@ resource "aws_eks_access_policy_association" "admin_user_access_policy" {
   }
 }
 
+# Granting the GitHub infra pipeline role access to the EKS cluster
+
+data "aws_iam_role" "github_infra" {
+  name = var.github_infra_role_name
+}
+
+resource "aws_eks_access_entry" "github_infra_access" {
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = data.aws_iam_role.github_infra.arn
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "github_infra_access_policy" {
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = aws_eks_access_entry.github_infra_access.principal_arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+
+  access_scope {
+    type = "cluster"
+  }
+}
+
 # EKS networking, DNS, Snapshot Controller, and EBS CSI driver addons
 
 resource "aws_eks_addon" "vpc_cni" {

@@ -69,6 +69,11 @@ variable "admin_user_arn" {
   type        = string
 }
 
+variable "github_infra_role_name" {
+  description = "The name of the GitHub infra pipeline role to grant access to the EKS cluster"
+  type        = string
+}
+
 variable "eks_public_access_cidrs" {
   description = "List of CIDR blocks that can access the Amazon EKS public API server endpoint"
   type        = list(string)
