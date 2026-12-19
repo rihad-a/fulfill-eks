@@ -47,6 +47,7 @@ func main() {
 	mux.HandleFunc("/healthz", handleHealth)
 	mux.HandleFunc("/shipments", handleShipments)
 	mux.HandleFunc("/shipments/", handleShipment)
+	mux.HandleFunc("/shipments/status", handleShipmentStatus)
 	mux.HandleFunc("/track/", handleTrack)
 	mux.HandleFunc("/webhook", handleCarrierWebhook)
 
@@ -343,6 +344,54 @@ func handleTrack(w http.ResponseWriter, r *http.Request) {
 		"current_status":  status,
 		"events":          events,
 	})
+}
+
+// handleShipmentStatus keeps a shipment in step with its order when staff change
+// the order status from the dashboard. No event is published: the order already changed.
+func handleShipmentStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPut {
+		httpError(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		OrderID int    `json:"order_id"`
+		Status  string `json:"status"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.OrderID == 0 || req.Status == "" {
+		httpError(w, "order_id and status required", http.StatusBadRequest)
+		return
+	}
+
+	var shipmentID int
+	err := db.QueryRow(
+		"SELECT id FROM shipments WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1",
+		req.OrderID,
+	).Scan(&shipmentID)
+	if err != nil {
+		httpError(w, "shipment not found", http.StatusNotFound)
+		return
+	}
+
+	if _, err := db.Exec("UPDATE shipments SET status = $1, updated_at = NOW() WHERE id = $2", req.Status, shipmentID); err != nil {
+		httpError(w, "failed to update shipment", http.StatusInternalServerError)
+		return
+	}
+
+	if req.Status == "delivered" {
+		db.Exec("UPDATE shipments SET delivered_at = NOW(), shipped_at = COALESCE(shipped_at, NOW()) WHERE id = $1", shipmentID)
+	} else if req.Status == "in_transit" {
+		db.Exec("UPDATE shipments SET shipped_at = COALESCE(shipped_at, NOW()) WHERE id = $1", shipmentID)
+	}
+
+	db.Exec(
+		`INSERT INTO tracking_events (shipment_id, status, location, description, occurred_at)
+		 VALUES ($1, $2, '', 'Updated from order status', NOW())`,
+		shipmentID, req.Status,
+	)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"shipment_id": shipmentID, "status": req.Status})
 }
 
 func handleCarrierWebhook(w http.ResponseWriter, r *http.Request) {
