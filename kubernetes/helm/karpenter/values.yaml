@@ -1,0 +1,10 @@
+serviceAccount:
+  name: karpenter
+
+controller:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 512Mi
