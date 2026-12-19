@@ -603,3 +603,141 @@ resource "aws_eks_pod_identity_association" "s3_postgresql_pod_identity_associat
   service_account = "postgres"
   role_arn        = aws_iam_role.s3_postgresql_pod_identity.arn
 }
+# Karpenter
+# Karpenter nodes reuse the managed node group role, which already has an EKS access entry
+
+resource "aws_iam_instance_profile" "karpenter_node" {
+  name = "${var.environment}-karpenter-node-instance-profile"
+  role = aws_iam_role.node_group.name
+}
+
+# Tagging the cluster security group so Karpenter can discover it (subnets are tagged in the VPC module)
+
+resource "aws_ec2_tag" "karpenter_cluster_security_group" {
+  resource_id = aws_eks_cluster.main.vpc_config[0].cluster_security_group_id
+  key         = "karpenter.sh/discovery"
+  value       = aws_eks_cluster.main.name
+}
+
+# Pod Identity Association for the Karpenter controller
+
+resource "aws_iam_role" "karpenter_controller" {
+  name                 = "${var.environment}-karpenter-controller-role"
+  permissions_boundary = data.aws_iam_policy.workload_boundary.arn
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = [
+          "sts:AssumeRole",
+          "sts:TagSession"
+        ]
+        Effect = "Allow"
+        Principal = {
+          Service = "pods.eks.amazonaws.com"
+        }
+      },
+    ]
+  })
+}
+
+resource "aws_iam_policy" "karpenter_controller_policy" {
+  name = "${var.environment}-karpenter-controller-policy"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ec2:CreateFleet",
+          "ec2:CreateLaunchTemplate",
+          "ec2:CreateTags",
+          "ec2:RunInstances",
+          "ec2:Describe*"
+        ]
+        Resource = [
+          "*"
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "ec2:TerminateInstances",
+          "ec2:DeleteLaunchTemplate"
+        ]
+        Resource = [
+          "*"
+        ]
+        Condition = {
+          StringLike = {
+            "aws:ResourceTag/karpenter.sh/nodepool" = "*"
+          }
+        }
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "iam:PassRole"
+        ]
+        Resource = [
+          aws_iam_role.node_group.arn
+        ]
+        Condition = {
+          StringEquals = {
+            "iam:PassedToService" = "ec2.amazonaws.com"
+          }
+        }
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "iam:GetInstanceProfile"
+        ]
+        Resource = [
+          aws_iam_instance_profile.karpenter_node.arn
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "eks:DescribeCluster"
+        ]
+        Resource = [
+          aws_eks_cluster.main.arn
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "ssm:GetParameter"
+        ]
+        Resource = [
+          "arn:aws:ssm:*::parameter/aws/service/*"
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "pricing:GetProducts"
+        ]
+        Resource = [
+          "*"
+        ]
+      },
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "karpenter_controller_policy_attachment" {
+  policy_arn = aws_iam_policy.karpenter_controller_policy.arn
+  role       = aws_iam_role.karpenter_controller.name
+}
+
+resource "aws_eks_pod_identity_association" "karpenter_pod_identity_association" {
+  cluster_name    = aws_eks_cluster.main.name
+  namespace       = "kube-system"
+  service_account = "karpenter"
+  role_arn        = aws_iam_role.karpenter_controller.arn
+}
