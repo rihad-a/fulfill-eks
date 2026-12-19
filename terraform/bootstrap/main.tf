@@ -171,34 +171,22 @@ resource "aws_iam_policy" "workload_boundary" {
     Statement = [
       {
         Effect = "Allow"
-        Action = [
-          "*"
+        NotAction = [
+          "iam:*",
+          "sts:AssumeRole",
+          "organizations:*",
+          "account:*"
         ]
         Resource = [
           "*"
         ]
       },
       {
-        Effect = "Deny"
+        Effect = "Allow"
         Action = [
-          "iam:CreateRole",
-          "iam:CreateUser",
-          "iam:CreateAccessKey",
-          "iam:CreateLoginProfile",
-          "iam:CreatePolicy",
-          "iam:CreatePolicyVersion",
-          "iam:SetDefaultPolicyVersion",
-          "iam:AttachRolePolicy",
-          "iam:AttachUserPolicy",
-          "iam:AttachGroupPolicy",
-          "iam:PutRolePolicy",
-          "iam:PutUserPolicy",
-          "iam:PutGroupPolicy",
-          "iam:AddUserToGroup",
-          "iam:PassRole",
-          "iam:UpdateAssumeRolePolicy",
-          "iam:PutRolePermissionsBoundary",
-          "iam:DeleteRolePermissionsBoundary"
+          "iam:CreateServiceLinkedRole",
+          "iam:Get*",
+          "iam:List*"
         ]
         Resource = [
           "*"
@@ -308,15 +296,44 @@ resource "aws_iam_policy" "github_infra_iam_policy" {
       {
         Effect = "Allow"
         Action = [
-          "iam:CreateRole",
-          "iam:AttachRolePolicy"
+          "iam:CreateRole"
         ]
         Resource = [
-          "*"
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/dev-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/staging-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/prod-*"
         ]
         Condition = {
           StringEquals = {
             "iam:PermissionsBoundary" = aws_iam_policy.workload_boundary.arn
+          }
+        }
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "iam:AttachRolePolicy"
+        ]
+        Resource = [
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/dev-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/staging-*",
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/prod-*"
+        ]
+        Condition = {
+          StringEquals = {
+            "iam:PermissionsBoundary" = aws_iam_policy.workload_boundary.arn
+          }
+          ArnLike = {
+            "iam:PolicyARN" = [
+              "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/dev-*",
+              "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/staging-*",
+              "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/prod-*",
+              "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
+              "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy",
+              "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
+              "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
+              "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
+            ]
           }
         }
       },
