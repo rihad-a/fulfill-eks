@@ -14,3 +14,4 @@ resources:
   - worker.yaml
   - scheduler.yaml
   - ingress.yaml
+  - hpa.yaml
