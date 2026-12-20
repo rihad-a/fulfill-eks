@@ -98,28 +98,28 @@ patches:
 images:
   - name: api-gateway
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/api-gateway
-    newTag: c8dcdca251d17c02129fd28e15da00366c37a2b2
+    newTag: 65224713cef7c6437732aee5606a6833feb7d6fa
   - name: dashboard-api
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/dashboard-api
-    newTag: c8dcdca251d17c02129fd28e15da00366c37a2b2
+    newTag: 65224713cef7c6437732aee5606a6833feb7d6fa
   - name: inventory-service
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/inventory-service
-    newTag: c8dcdca251d17c02129fd28e15da00366c37a2b2
+    newTag: 65224713cef7c6437732aee5606a6833feb7d6fa
   - name: notification-service
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/notification-service
-    newTag: c8dcdca251d17c02129fd28e15da00366c37a2b2
+    newTag: 65224713cef7c6437732aee5606a6833feb7d6fa
   - name: order-service
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/order-service
-    newTag: c8dcdca251d17c02129fd28e15da00366c37a2b2
+    newTag: 65224713cef7c6437732aee5606a6833feb7d6fa
   - name: payment-service
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/payment-service
-    newTag: c8dcdca251d17c02129fd28e15da00366c37a2b2
+    newTag: 65224713cef7c6437732aee5606a6833feb7d6fa
   - name: scheduler
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/scheduler
-    newTag: c8dcdca251d17c02129fd28e15da00366c37a2b2
+    newTag: 65224713cef7c6437732aee5606a6833feb7d6fa
   - name: shipping-service
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/shipping-service
-    newTag: c8dcdca251d17c02129fd28e15da00366c37a2b2
+    newTag: 65224713cef7c6437732aee5606a6833feb7d6fa
   - name: worker
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/worker
-    newTag: c8dcdca251d17c02129fd28e15da00366c37a2b2
+    newTag: 65224713cef7c6437732aee5606a6833feb7d6fa
