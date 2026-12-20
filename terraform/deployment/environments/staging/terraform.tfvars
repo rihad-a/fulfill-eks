@@ -31,6 +31,8 @@ interface_endpoints = {
   "secretsmanager" = "secretsmanager"
   "sqs"            = "sqs"
   "ec2"            = "ec2"
+  "eks_auth"       = "eks-auth"
+  "ssm"            = "ssm"
 }
 
 # EKS Variables
