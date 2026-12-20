@@ -706,7 +706,8 @@ resource "aws_iam_policy" "karpenter_controller_policy" {
           "iam:GetInstanceProfile"
         ]
         Resource = [
-          aws_iam_instance_profile.karpenter_node.arn
+          aws_iam_instance_profile.karpenter_node.arn,
+          "arn:aws:iam::*:instance-profile/${aws_eks_cluster.main.name}_*"
         ]
       },
       {
