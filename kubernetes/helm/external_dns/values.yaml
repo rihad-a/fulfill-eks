@@ -1,5 +1,7 @@
 policy: sync
 
+txtPrefix: "extdns-%{record_type}."
+
 serviceAccount:
   name: external-dns
 
