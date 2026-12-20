@@ -1,0 +1,110 @@
+name: Terraform plan and apply
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to apply'
+        required: true
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: terraform-${{ inputs.environment }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-west-2
+  TF_IN_AUTOMATION: true
+
+jobs:
+
+  terraform-plan:
+    name: Terraform plan
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.INFRA_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.14.3"
+
+      - name: Terraform Init
+        run: |
+          terraform -chdir=terraform/deployment/environments/${{ inputs.environment }} init \
+            -input=false \
+            -backend-config=bucket=${{ vars.S3_BUCKET_NAME }}
+
+      - name: Terraform Plan
+        run: |
+          terraform -chdir=terraform/deployment/environments/${{ inputs.environment }} plan \
+            -input=false \
+            -var='admin_user_arn=${{ secrets.TF_VAR_ADMIN_USER_ARN }}' \
+            -var='eks_public_access_cidrs=${{ secrets.TF_VAR_EKS_PUBLIC_ACCESS_CIDRS }}' \
+            -out=tfplan
+
+      - name: Upload plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ inputs.environment }}
+          path: |
+            terraform/deployment/environments/${{ inputs.environment }}/tfplan
+            terraform/deployment/environments/${{ inputs.environment }}/.terraform.lock.hcl
+          include-hidden-files: true
+          retention-days: 1
+
+  terraform-apply:
+    name: Terraform apply
+    needs: terraform-plan
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.INFRA_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.14.3"
+
+      - name: Download plan
+        uses: actions/download-artifact@v4
+        with:
+          name: tfplan-${{ inputs.environment }}
+          path: terraform/deployment/environments/${{ inputs.environment }}
+
+      - name: Terraform Init
+        run: |
+          terraform -chdir=terraform/deployment/environments/${{ inputs.environment }} init \
+            -input=false \
+            -backend-config=bucket=${{ vars.S3_BUCKET_NAME }}
+
+      - name: Terraform Apply
+        run: |
+          terraform -chdir=terraform/deployment/environments/${{ inputs.environment }} apply \
+            -input=false \
+            tfplan
