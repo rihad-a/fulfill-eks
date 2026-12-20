@@ -84,7 +84,7 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-to-assume: ${{ secrets.APP_ROLE_ARN }}
           role-session-name: Github_Actions
           aws-region: ${{ env.AWS_REGION }}
 
