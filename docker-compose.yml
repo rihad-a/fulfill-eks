@@ -137,5 +137,31 @@ services:
     depends_on:
       - postgres
 
+  proxy:
+    image: caddy:2-alpine
+    ports:
+      - "8000:8000"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    depends_on:
+      - api-gateway
+      - dashboard-api
+
+configs:
+  caddyfile:
+    content: |
+      :8000 {
+        handle /auth/* {
+          reverse_proxy api-gateway:8080
+        }
+        handle /api/* {
+          reverse_proxy api-gateway:8080
+        }
+        handle {
+          reverse_proxy dashboard-api:8086
+        }
+      }
+
 volumes:
   pgdata:
