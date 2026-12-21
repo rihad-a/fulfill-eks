@@ -15,7 +15,7 @@ kubeEtcd:
   enabled: false
 
 kubeProxy:
-  enabled: false
+  enabled: true
 
 prometheus:
   prometheusSpec:
