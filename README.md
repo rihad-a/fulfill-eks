@@ -356,11 +356,13 @@ Because the old code still works at each step, rolling back a service never need
 
 ## Local Testing
 
+From the repository root:
+
 ```bash
 docker compose up --build
 ```
 
-This runs all nine services with Postgres, Redis and LocalStack (for SQS).
+This runs all nine services with Postgres, Redis and LocalStack (for SQS). The dashboard is at http://localhost:8000.
 
 <br>
 
