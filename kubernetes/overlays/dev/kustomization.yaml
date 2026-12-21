@@ -98,7 +98,7 @@ patches:
 images:
   - name: api-gateway
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/api-gateway
-    newTag: 65224713cef7c6437732aee5606a6833feb7d6fa
+    newTag: 38ca695141c57cb0ee2e41e76e6187ef3f9e5202
   - name: dashboard-api
     newName: 291759414346.dkr.ecr.eu-west-2.amazonaws.com/fulfill-eks/dashboard-api
     newTag: 65224713cef7c6437732aee5606a6833feb7d6fa
