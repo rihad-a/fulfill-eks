@@ -48,8 +48,7 @@ func main() {
 		} else {
 			redisClient = redis.NewClient(opt)
 			if _, err := redisClient.Ping(ctx).Result(); err != nil {
-				log.Printf("WARNING: Redis not reachable, rate limiting disabled: %v", err)
-				redisClient = nil
+				log.Printf("WARNING: Redis not reachable yet, rate limiting starts once it is: %v", err)
 			} else {
 				log.Println("Redis connected for rate limiting")
 			}
